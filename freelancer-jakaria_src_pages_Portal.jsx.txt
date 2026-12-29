@@ -1,0 +1,321 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowDownToLine, ArrowLeft, ArrowUpRight, Check, Clock3, FileText, LogOut, MessageSquare, Plus, RefreshCw, Send, ShieldCheck, Trash2, Upload, Wallet } from "lucide-react";
+import { statusOptions } from "../data.js";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { isSupabaseConfigured, supabase } from "../lib/supabase.js";
+
+function PortalNotice({ error, success }) {
+  return <>{error && <p className="form-error" role="alert">{error}</p>}{success && <p className="form-success" role="status">{success}</p>}</>;
+}
+
+const emptyPortfolioForm = { title: "", client_name: "", industry: "", category: "Strategy", summary: "", challenge: "", strategy: "", execution: "", results: "", cover_image: "", gallery: "", published: false };
+
+function AdminPortfolioManager() {
+  const [items, setItems] = useState([]);
+  const [form, setForm] = useState(emptyPortfolioForm);
+  const [editing, setEditing] = useState(null);
+  const [state, setState] = useState({ error: "", message: "", saving: false });
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    supabase.from("portfolio").select("id, title, client_name, category, published, created_at").order("created_at", { ascending: false }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) setState((current) => ({ ...current, error: error.message }));
+      else { setItems(data ?? []); setState((current) => ({ ...current, error: "" })); }
+    });
+    return () => { active = false; };
+  }, [refresh]);
+  const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.type === "checkbox" ? event.target.checked : event.target.value }));
+  const edit = async (id) => {
+    const { data, error } = await supabase.from("portfolio").select("*").eq("id", id).single();
+    if (error) { setState({ error: error.message, message: "", saving: false }); return; }
+    setEditing(id);
+    setForm({
+      title: data.title,
+      client_name: data.client_name ?? "",
+      industry: data.industry ?? "",
+      category: data.category,
+      summary: data.summary ?? "",
+      challenge: data.challenge ?? "",
+      strategy: data.strategy ?? "",
+      execution: data.execution ?? "",
+      results: data.results ?? "",
+      cover_image: data.cover_image ?? "",
+      gallery: (data.gallery ?? []).join("\n"),
+      published: data.published,
+    });
+  };
+  const save = async (event) => {
+    event.preventDefault();
+    setState({ error: "", message: "", saving: true });
+    const portfolioData = {
+      ...form,
+      gallery: form.gallery.split("\n").map((url) => url.trim()).filter(Boolean),
+    };
+    const result = editing
+      ? await supabase.from("portfolio").update(portfolioData).eq("id", editing)
+      : await supabase.from("portfolio").insert(portfolioData);
+    if (result.error) { setState({ error: result.error.message, message: "", saving: false }); return; }
+    setForm(emptyPortfolioForm);
+    setEditing(null);
+    setState({ error: "", message: "Portfolio entry saved.", saving: false });
+    setRefresh((value) => value + 1);
+  };
+  const remove = async (id) => {
+    if (!window.confirm("Delete this portfolio entry?")) return;
+    const { error } = await supabase.from("portfolio").delete().eq("id", id);
+    if (error) setState({ error: error.message, message: "", saving: false });
+    else { setState({ error: "", message: "Portfolio entry deleted.", saving: false }); setRefresh((value) => value + 1); }
+  };
+  return <section className="admin-content"><div className="dashboard-section-title"><div><span className="eyebrow">Public work page</span><h2>Portfolio content</h2></div><button className="icon-button" aria-label="Refresh portfolio" onClick={() => setRefresh((value) => value + 1)}><RefreshCw size={16} /></button></div><div className="content-manager-grid"><form className="content-form" onSubmit={save}><span className="eyebrow">{editing ? "Edit case study" : "Add a case study"}</span><div className="form-grid"><label>Project title<input required maxLength="160" value={form.title} onChange={update("title")} /></label><label>Client / business<input maxLength="160" value={form.client_name ?? ""} onChange={update("client_name")} /></label><label>Industry<input maxLength="100" value={form.industry ?? ""} onChange={update("industry")} /></label><label>Category<select value={form.category} onChange={update("category")}>{["Strategy", "SEO", "Social", "Paid media", "Web"].map((item) => <option key={item}>{item}</option>)}</select></label><label className="form-wide">Summary<textarea required minLength="5" maxLength="500" rows="2" value={form.summary} onChange={update("summary")} /></label><label className="form-wide">Challenge<textarea maxLength="2000" rows="2" value={form.challenge} onChange={update("challenge")} /></label><label className="form-wide">Strategy<textarea maxLength="2000" rows="2" value={form.strategy} onChange={update("strategy")} /></label><label className="form-wide">Execution<textarea maxLength="2000" rows="2" value={form.execution} onChange={update("execution")} /></label><label className="form-wide">Results / disclosure<textarea maxLength="2000" rows="2" value={form.results} onChange={update("results")} /></label><label className="form-wide">Cover image URL<input type="url" maxLength="1000" value={form.cover_image ?? ""} onChange={update("cover_image")} placeholder="https://" /></label><label className="form-wide">Gallery image URLs <span className="optional">(one https URL per line)</span><textarea rows="3" maxLength="5000" value={form.gallery ?? ""} onChange={update("gallery")} /></label><label className="publish-check"><input type="checkbox" checked={Boolean(form.published)} onChange={update("published")} /> Publish publicly</label></div><PortalNotice error={state.error} success={state.message} /><div className="content-form-actions"><button className="button button-lime" disabled={state.saving}>{state.saving ? "Saving…" : editing ? "Save changes" : "Add portfolio item"} <Check size={14} /></button>{editing && <button className="button button-outline" type="button" onClick={() => { setEditing(null); setForm(emptyPortfolioForm); }}>Cancel edit</button>}</div></form><div className="content-item-list">{items.length ? items.map((item) => <article key={item.id}><div><span className="eyebrow">{item.category} · {item.published ? "Published" : "Draft"}</span><h3>{item.title}</h3><span>{item.client_name || "No client name"}</span></div><button className="icon-button" aria-label={`Edit ${item.title}`} onClick={() => edit(item.id)}><ArrowUpRight size={15} /></button><button className="icon-button delete-button" aria-label={`Delete ${item.title}`} onClick={() => remove(item.id)}><Trash2 size={15} /></button></article>) : <p className="empty-copy">Add approved case studies here; only entries marked public appear on the website.</p>}</div></div></section>;
+}
+
+export function AuthPage() {
+  const [mode, setMode] = useState("login");
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [state, setState] = useState({ loading: false, error: "", notice: "" });
+  if (!isSupabaseConfigured) return <div className="page-shell inner-page auth-page"><div className="auth-card"><span className="eyebrow">Client workspace</span><h1>Portal setup needed.</h1><p>Add your Supabase project URL and public anon key to the Netlify environment variables before using client accounts.</p><Link className="back-link" to="/contact"><ArrowLeft size={15} /> Contact Jakaria</Link></div></div>;
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setState({ loading: true, error: "", notice: "" });
+    const result = mode === "signup"
+      ? await supabase.auth.signUp({ email: form.email.trim(), password: form.password, options: { data: { full_name: form.name.trim() } } })
+      : await supabase.auth.signInWithPassword({ email: form.email.trim(), password: form.password });
+    if (result.error) {
+      setState({ loading: false, error: result.error.message, notice: "" });
+      return;
+    }
+    if (mode === "signup" && !result.data.session) {
+      setState({ loading: false, error: "", notice: "Check your inbox to verify your email, then sign in to open your workspace." });
+      return;
+    }
+    setState({ loading: false, error: "", notice: mode === "signup" ? "Your account is ready. Opening your workspace…" : "Signed in. Opening your workspace…" });
+  };
+  return <div className="page-shell inner-page auth-page"><div className="auth-card"><span className="eyebrow">Freelancer Jakaria / Client portal</span><h1>{mode === "login" ? <>Welcome<br /><em>back.</em></> : <>Make space<br />for <em>good work.</em></>}</h1><p>{mode === "login" ? "Sign in to follow your project, share updates, and access deliverables." : "Create a secure account to request and manage your work with Jakaria."}</p><form onSubmit={submit}>{mode === "signup" && <label>Full name<input required minLength="2" maxLength="100" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>}<label>Email address<input required type="email" autoComplete="email" maxLength="254" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label><label>Password<input required type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength="8" maxLength="72" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label><PortalNotice error={state.error} success={state.notice} /><button className="button button-lime" disabled={state.loading}>{state.loading ? "One moment…" : mode === "login" ? "Sign in securely" : "Create account"} <ArrowUpRight size={15} /></button></form><button className="text-button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setState({ loading: false, error: "", notice: "" }); }}>{mode === "login" ? "New here? Create an account" : "Already have an account? Sign in"}</button><div className="secure-note"><ShieldCheck size={15} /> Your project information is private to your account.</div></div></div>;
+}
+
+function PortalHeader({ title, subtitle }) {
+  const [signingOut, setSigningOut] = useState(false);
+  const signOut = async () => {
+    setSigningOut(true);
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setSigningOut(false);
+      window.alert(`Could not sign out: ${error.message}`);
+    }
+  };
+  return <div className="portal-head"><div><span className="eyebrow">Freelancer Jakaria / Secure workspace</span><h1>{title}</h1><p>{subtitle}</p></div><button className="button button-outline" onClick={signOut} disabled={signingOut}><LogOut size={15} /> {signingOut ? "Signing out…" : "Sign out"}</button></div>;
+}
+
+function OrderForm({ onCreated }) {
+  const { session, profile } = useAuth();
+  const [form, setForm] = useState({ business_name: "", service: "Search engine optimization", description: "", budget: "", expected_delivery: "", reference_url: "", requirements: "", whatsapp: "" });
+  const [files, setFiles] = useState([]);
+  const [state, setState] = useState({ loading: false, error: "", message: "" });
+  const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const submit = async (event) => {
+    event.preventDefault();
+    setState({ loading: true, error: "", message: "" });
+    try {
+      const response = await fetch("/.netlify/functions/submit-order", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ ...form, full_name: profile?.full_name || "", email: session.user.email }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not submit your request.");
+      let uploadError = "";
+      for (const file of files) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+        const path = `${result.orderUuid}/${crypto.randomUUID()}-${safeName}`;
+        const { error: storageError } = await supabase.storage.from("client-references").upload(path, file, { upsert: false });
+        if (storageError) { uploadError = storageError.message; break; }
+        const { error: rowError } = await supabase.from("reference_files").insert({ order_id: result.orderUuid, filename: file.name, storage_path: path });
+        if (rowError) { uploadError = rowError.message; break; }
+      }
+      setState({ loading: false, error: uploadError ? `The order is saved, but a reference file could not be uploaded: ${uploadError}` : "", message: `Request received. Your order ID is ${result.orderId}. ${result.emailWarning || ""}` });
+      setForm({ business_name: "", service: "Search engine optimization", description: "", budget: "", expected_delivery: "", reference_url: "", requirements: "", whatsapp: "" });
+      setFiles([]);
+      onCreated();
+    } catch (error) {
+      setState({ loading: false, error: error.message, message: "" });
+    }
+  };
+  return <form className="order-form" onSubmit={submit}><div className="dashboard-section-title"><div><span className="eyebrow">New request</span><h2>Tell me what you&apos;re working on.</h2></div><Plus /></div><div className="form-grid"><label>Business name<input required maxLength="160" value={form.business_name} onChange={update("business_name")} /></label><label>WhatsApp number <span className="optional">(optional)</span><input type="tel" maxLength="30" value={form.whatsapp} onChange={update("whatsapp")} /></label><label>Service<select value={form.service} onChange={update("service")}>{["Search engine optimization", "Social media marketing", "Search engine marketing", "Google Ads management", "Meta Ads management", "Content strategy", "Website design & development", "Digital marketing strategy", "Business growth consulting", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label><label>Budget range<input maxLength="60" placeholder="e.g. $1,000–$2,000 USD" value={form.budget} onChange={update("budget")} /></label><label>Expected delivery <span className="optional">(optional)</span><input maxLength="100" placeholder="e.g. within 6 weeks" value={form.expected_delivery} onChange={update("expected_delivery")} /></label><label>Reference website <span className="optional">(optional)</span><input type="url" maxLength="500" placeholder="https://" value={form.reference_url} onChange={update("reference_url")} /></label><label className="form-wide">Project description<textarea required minLength="20" maxLength="5000" rows="4" value={form.description} onChange={update("description")} placeholder="What are you hoping to achieve? What would be useful to know?" /></label><label className="form-wide">Additional requirements <span className="optional">(optional)</span><textarea maxLength="3000" rows="3" value={form.requirements} onChange={update("requirements")} placeholder="Anything else you'd like me to keep in mind?" /></label><label className="form-wide">Reference files <span className="optional">(optional · up to 5 files, 20 MB each)</span><input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.zip,.txt,application/pdf,image/jpeg,image/png,image/webp,application/zip,text/plain" onChange={(event) => { const selected = Array.from(event.target.files ?? []); if (selected.length > 5 || selected.some((file) => file.size > 20 * 1024 * 1024)) { setState({ loading: false, error: "Choose up to 5 files, each no larger than 20 MB.", message: "" }); event.target.value = ""; return; } setFiles(selected); setState({ loading: false, error: "", message: "" }); }} />{files.length > 0 && <span className="file-names">{files.map((file) => file.name).join(", ")}</span>}</label></div><PortalNotice error={state.error} success={state.message} /><button className="button button-lime" disabled={state.loading}>{state.loading ? "Sending request…" : "Submit work request"} <Send size={15} /></button><small>Your request is private to you and the Freelancer Jakaria admin.</small></form>;
+}
+
+function ProjectTimeline({ updates }) {
+  if (!updates?.length) return <p className="empty-copy">Project notes will appear here as work progresses.</p>;
+  return <div className="update-list">{updates.map((update) => <article key={update.id}><span className="update-dot" /><div><div className="update-meta"><b>{update.author_role === "admin" ? "Jakaria" : "You"}</b><time>{new Date(update.created_at).toLocaleString()}</time></div><p>{update.message}</p></div></article>)}</div>;
+}
+
+function ClientOrderCard({ order }) {
+  const [details, setDetails] = useState(null);
+  const [reviewText, setReviewText] = useState("");
+  const [rating, setRating] = useState(5);
+  const [state, setState] = useState({ error: "", message: "", saving: false });
+  const loadDetails = async () => {
+    if (details) { setDetails(null); return; }
+    const [updateResult, deliverableResult, paymentResult, reviewResult, referenceResult] = await Promise.all([
+      supabase.from("order_updates").select("id, author_role, message, created_at").eq("order_id", order.id).order("created_at", { ascending: false }),
+      supabase.from("deliverables").select("id, filename, storage_path, created_at").eq("order_id", order.id).order("created_at", { ascending: false }),
+      supabase.from("payments").select("id, status, amount, currency").eq("order_id", order.id).maybeSingle(),
+      supabase.from("reviews").select("id, rating, review_text, published").eq("order_id", order.id).maybeSingle(),
+      supabase.from("reference_files").select("id, filename, storage_path, created_at").eq("order_id", order.id).order("created_at", { ascending: false }),
+    ]);
+    const error = updateResult.error || deliverableResult.error || paymentResult.error || reviewResult.error || referenceResult.error;
+    if (error) { setState({ error: error.message, message: "", saving: false }); return; }
+    setDetails({ updates: updateResult.data, deliverables: deliverableResult.data, payment: paymentResult.data, review: reviewResult.data, references: referenceResult.data });
+  };
+  const requestRevision = async (event) => {
+    event.preventDefault();
+    setState({ error: "", message: "", saving: true });
+    const { error } = await supabase.from("order_updates").insert({ order_id: order.id, author_role: "client", message: `Revision requested: ${reviewText}` });
+    if (error) setState({ error: error.message, message: "", saving: false });
+    else { setState({ error: "", message: "Your note has been added.", saving: false }); setReviewText(""); loadDetails(); }
+  };
+  const submitReview = async (event) => {
+    event.preventDefault();
+    setState({ error: "", message: "", saving: true });
+    const { data: client, error: clientError } = await supabase.from("clients").select("id").single();
+    if (clientError) return setState({ error: clientError.message, message: "", saving: false });
+    const { error } = await supabase.from("reviews").insert({ order_id: order.id, client_id: client.id, rating: Number(rating), review_text: reviewText.trim() });
+    if (error) setState({ error: error.message, message: "", saving: false });
+    else {
+      setState({ error: "", message: "Thanks for sharing your feedback. It will stay private unless Jakaria approves it for publication.", saving: false });
+      setReviewText("");
+      loadDetails();
+    }
+  };
+  const download = async (item, bucket = "deliverables") => {
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(item.storage_path, 60);
+    if (error) { setState({ error: error.message, message: "", saving: false }); return; }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
+  return <article className="client-order"><div className="client-order-top"><div><span className="eyebrow">{order.order_number} · {order.service}</span><h3>{order.business_name}</h3><span className="order-date">Received {new Date(order.created_at).toLocaleDateString()}</span></div><span className={`status-badge status-${order.status.toLowerCase().replaceAll(" ", "-")}`}>{order.status}</span></div><div className="progress-line"><span style={{ width: `${order.progress}%` }} /></div><div className="progress-meta"><span>Project progress</span><span>{order.progress}%</span></div><p className="order-description">{order.description}</p><PortalNotice error={state.error} success={state.message} /><button className="text-button order-toggle" onClick={loadDetails}>{details ? "Hide project details" : "View project details"} <ArrowUpRight size={15} /></button>{details && <div className="order-expanded"><div className="detail-columns"><div><span className="eyebrow">Project updates</span><ProjectTimeline updates={details.updates} /><span className="eyebrow reference-heading">Your reference files</span>{details.references.length ? details.references.map((item) => <button className="download-row" key={item.id} onClick={() => download(item, "client-references")}><FileText size={15} />{item.filename}<ArrowDownToLine size={14} /></button>) : <p className="empty-copy">No reference files were attached.</p>}</div><div><span className="eyebrow">Payment status</span><p className="payment-chip"><Wallet size={15} /> {details.payment ? `${details.payment.status}${details.payment.amount ? ` · ${details.payment.currency} ${details.payment.amount}` : ""}` : "Not updated yet"}</p><span className="eyebrow">Deliverables</span>{details.deliverables.length ? details.deliverables.map((item) => <button className="download-row" key={item.id} onClick={() => download(item)}><FileText size={15} />{item.filename}<ArrowDownToLine size={14} /></button>) : <p className="empty-copy">Files will appear here when shared.</p>}</div></div>{order.status === "Submitted" && <form className="revision-form" onSubmit={requestRevision}><label>Review this delivery<textarea required minLength="5" maxLength="2000" rows="3" value={reviewText} onChange={(e) => setReviewText(e.target.value)} placeholder="Share your feedback or revision request." /></label><button className="button button-outline" disabled={state.saving}>Send review / request revision <Send size={14} /></button></form>}{order.status === "Completed" && <div className="review-panel"><span className="eyebrow">How did we do?</span>{details.review ? <p className="empty-copy">Your {details.review.rating}-star review is {details.review.published ? "published" : "with Jakaria for approval"}. Thanks for the feedback.</p> : <form className="revision-form" onSubmit={submitReview}><label>Your rating<select value={rating} onChange={(e) => setRating(e.target.value)}>{[5, 4, 3, 2, 1].map((value) => <option value={value} key={value}>{value} / 5</option>)}</select></label><label>Your review<textarea required minLength="5" maxLength="2000" rows="3" value={reviewText} onChange={(e) => setReviewText(e.target.value)} placeholder="Share your experience." /></label><button className="button button-outline" disabled={state.saving}>Submit private review <Send size={14} /></button></form>}</div>}</div>}</article>;
+}
+
+export function ClientDashboard() {
+  const { session, profile } = useAuth();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const { data, error: queryError } = await supabase.from("orders").select("id, order_number, business_name, service, description, status, progress, created_at").order("created_at", { ascending: false });
+      if (!active) return;
+      if (queryError) setError(queryError.message);
+      else { setOrders(data ?? []); setError(""); }
+      setLoading(false);
+    };
+    load();
+    return () => { active = false; };
+  }, [refresh]);
+  const activeOrders = orders.filter((order) => !["Completed", "Cancelled"].includes(order.status)).length;
+  return <div className="page-shell portal-page"><PortalHeader title={`Good to see you${profile?.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""}.`} subtitle="Your project space—everything important, in one place." /><div className="portal-stats"><div><span className="eyebrow">Total requests</span><strong>{orders.length}</strong><FileText /></div><div><span className="eyebrow">Active projects</span><strong>{activeOrders}</strong><Clock3 /></div><div><span className="eyebrow">Account access</span><strong className="stat-word">Private</strong><ShieldCheck /></div></div><section className="portal-content"><OrderForm onCreated={() => setRefresh((value) => value + 1)} /><div className="client-projects"><div className="dashboard-section-title"><div><span className="eyebrow">Your work</span><h2>Project requests</h2></div><button className="icon-button" aria-label="Refresh orders" onClick={() => { setLoading(true); setRefresh((value) => value + 1); }}><RefreshCw size={16} /></button></div>{error && <PortalNotice error={error} />}{loading ? <p className="empty-copy">Loading your projects…</p> : orders.length ? orders.map((order) => <ClientOrderCard key={order.id} order={order} />) : <div className="empty-state"><span>✳</span><h3>Your next project starts here.</h3><p>Share a few details above and Jakaria will follow up to explore the right next step.</p></div>}</div></section><p className="portal-footnote">Signed in as {session?.user.email} · Your project records are only visible to your account and the site owner.</p></div>;
+}
+
+function AdminOrder({ order, onRefresh }) {
+  const [status, setStatus] = useState(order.status);
+  const [progress, setProgress] = useState(order.progress);
+  const [message, setMessage] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
+  const [file, setFile] = useState(null);
+  const [state, setState] = useState({ error: "", message: "", saving: false });
+  const setError = (error) => setState({ error: error.message, message: "", saving: false });
+  const save = async (event) => {
+    event.preventDefault();
+    setState({ error: "", message: "", saving: true });
+    const { error } = await supabase.from("orders").update({ status, progress: Number(progress) }).eq("id", order.id);
+    if (error) return setError(error);
+    if (message.trim()) {
+      const update = await supabase.from("order_updates").insert({ order_id: order.id, author_role: "admin", message: message.trim() });
+      if (update.error) return setError(update.error);
+    }
+    if (paymentStatus) {
+      const payment = await supabase.from("payments").upsert({ order_id: order.id, status: paymentStatus }, { onConflict: "order_id" });
+      if (payment.error) return setError(payment.error);
+    }
+    setMessage("");
+    setPaymentStatus("");
+    setState({ error: "", message: "Order changes saved.", saving: false });
+    onRefresh();
+  };
+  const upload = async () => {
+    if (!file) return;
+    setState({ error: "", message: "", saving: true });
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const path = `${order.id}/${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage.from("deliverables").upload(path, file, { upsert: false });
+    if (uploadError) return setError(uploadError);
+    const { error: rowError } = await supabase.from("deliverables").insert({ order_id: order.id, filename: file.name, storage_path: path });
+    if (rowError) return setError(rowError);
+    setFile(null);
+    setState({ error: "", message: "Private deliverable uploaded.", saving: false });
+    onRefresh();
+  };
+  const downloadReference = async (item) => {
+    const { data, error } = await supabase.storage.from("client-references").createSignedUrl(item.storage_path, 60);
+    if (error) return setError(error);
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
+  const [references, setReferences] = useState([]);
+  useEffect(() => {
+    supabase.from("reference_files").select("id, filename, storage_path").eq("order_id", order.id).order("created_at", { ascending: false }).then(({ data, error }) => {
+      if (error) setState({ error: error.message, message: "", saving: false });
+      else setReferences(data ?? []);
+    });
+  }, [order.id]);
+  return <article className="admin-order"><div className="admin-order-head"><div><span className="eyebrow">{order.order_number} · {order.service}</span><h3>{order.business_name}</h3><p>{order.full_name} · <a href={`mailto:${order.email}`}>{order.email}</a>{order.whatsapp ? ` · ${order.whatsapp}` : ""}</p><time>{new Date(order.created_at).toLocaleString()}</time></div><span className={`status-badge status-${order.status.toLowerCase().replaceAll(" ", "-")}`}>{order.status}</span></div><p className="admin-description">{order.description}</p>{order.requirements && <p className="admin-meta">Requirements: {order.requirements}</p>}{order.budget && <p className="admin-meta">Budget: {order.budget} {order.expected_delivery && ` · Timeline: ${order.expected_delivery}`}</p>}{order.reference_url && <a className="admin-reference" href={order.reference_url} target="_blank" rel="noreferrer">Reference website <ArrowUpRight size={14} /></a>}{references.map((item) => <button className="download-row admin-reference-file" key={item.id} onClick={() => downloadReference(item)}><FileText size={14} />{item.filename}<ArrowDownToLine size={14} /></button>)}<form className="admin-order-controls" onSubmit={save}><label>Status<select value={status} onChange={(e) => setStatus(e.target.value)}>{statusOptions.map((item) => <option key={item}>{item}</option>)}</select></label><label>Progress · {progress}%<input type="range" min="0" max="100" step="5" value={progress} onChange={(e) => setProgress(e.target.value)} /></label><label>Payment update<select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}><option value="">No change</option><option>Unpaid</option><option>Partially paid</option><option>Paid</option><option>Refunded</option></select></label><label className="form-wide">Client update<textarea rows="2" maxLength="2000" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Optional note visible in the client's project timeline." /></label><button className="button button-lime" disabled={state.saving}>{state.saving ? "Saving…" : "Save project updates"} <Check size={15} /></button></form><div className="upload-deliverable"><label className="file-pick"><Upload size={15} /> Choose a deliverable<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.zip,.txt,application/pdf,image/jpeg,image/png,image/webp,application/zip,text/plain" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>{file && <span>{file.name}</span>}<button className="button button-outline" disabled={!file || state.saving} onClick={upload}>Upload privately</button></div><PortalNotice error={state.error} success={state.message} /></article>;
+}
+
+export function AdminDashboard() {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const { data, error: queryError } = await supabase.from("orders").select("*, clients(full_name, email)").order("created_at", { ascending: false });
+      if (!active) return;
+      if (queryError) { setError(queryError.message); setOrders([]); }
+      else {
+        setError("");
+        setOrders((data ?? []).map((order) => ({ ...order, full_name: order.clients?.full_name ?? "Client", email: order.clients?.email ?? "" })));
+      }
+      setLoading(false);
+    };
+    load();
+    return () => { active = false; };
+  }, [refresh]);
+  const stats = useMemo(() => ({
+    total: orders.length,
+    new: orders.filter((item) => item.status === "New").length,
+    active: orders.filter((item) => ["Accepted", "In Progress", "Revision Requested"].includes(item.status)).length,
+    delivered: orders.filter((item) => ["Submitted", "Completed"].includes(item.status)).length,
+  }), [orders]);
+  const reload = () => setRefresh((value) => value + 1);
+  return <div className="page-shell portal-page admin-page"><PortalHeader title="Owner workspace." subtitle="Private operations view. Client and project information stays behind your account." /><div className="portal-stats admin-stats"><div><span className="eyebrow">Received orders</span><strong>{stats.total}</strong><FileText /></div><div><span className="eyebrow">New requests</span><strong>{stats.new}</strong><MessageSquare /></div><div><span className="eyebrow">Active projects</span><strong>{stats.active}</strong><Clock3 /></div><div><span className="eyebrow">Submitted / complete</span><strong>{stats.delivered}</strong><Check /></div></div><section className="admin-orders"><div className="dashboard-section-title"><div><span className="eyebrow">Private / All client requests</span><h2>Project work orders</h2></div><button className="icon-button" aria-label="Refresh orders" onClick={() => { setLoading(true); reload(); }}><RefreshCw size={16} /></button></div>{error && <PortalNotice error={error} />}{loading ? <p className="empty-copy">Loading private order records…</p> : orders.length ? orders.map((order) => <AdminOrder key={order.id} order={order} onRefresh={reload} />) : <div className="empty-state"><span>✳</span><h3>No work orders yet.</h3><p>New client requests will appear here after submission.</p></div>}</section><AdminReviews /><AdminPortfolioManager /><p className="portal-footnote">Admin access is enforced by Supabase role checks and database row-level security.</p></div>;
+}
+
+function AdminReviews() {
+  const [reviews, setReviews] = useState([]);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    supabase.from("reviews").select("id, rating, review_text, published, created_at, clients(full_name), orders(order_number, business_name)").order("created_at", { ascending: false }).then(({ data, error: queryError }) => {
+      if (!active) return;
+      if (queryError) setError(queryError.message);
+      else { setReviews(data ?? []); setError(""); }
+    });
+    return () => { active = false; };
+  }, [refresh]);
+  const togglePublished = async (review) => {
+    const { error: updateError } = await supabase.from("reviews").update({ published: !review.published }).eq("id", review.id);
+    if (updateError) setError(updateError.message);
+    else setRefresh((value) => value + 1);
+  };
+  return <section className="admin-reviews"><div className="dashboard-section-title"><div><span className="eyebrow">Client feedback</span><h2>Reviews & publication</h2></div><button className="icon-button" aria-label="Refresh reviews" onClick={() => setRefresh((value) => value + 1)}><RefreshCw size={16} /></button></div>{error && <PortalNotice error={error} />}{reviews.length ? reviews.map((review) => <article className="review-row" key={review.id}><div><span className="eyebrow">{review.orders?.order_number} · {review.rating}/5 stars</span><p>“{review.review_text}”</p><span className="review-author">{review.clients?.full_name || "Client"} · {review.orders?.business_name}</span></div><button className={`button ${review.published ? "button-outline" : "button-lime"}`} onClick={() => togglePublished(review)}>{review.published ? "Unpublish" : "Approve & publish"}</button></article>) : !error && <p className="empty-copy">Client reviews will appear here after completed work orders.</p>}</section>;
+}

@@ -1,0 +1,164 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowDown, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, CirclePlay, Compass, Layers3, Send, Sparkles, Target, TrendingUp } from "lucide-react";
+import { projects, services } from "../data.js";
+import { isSupabaseConfigured, supabase } from "../lib/supabase.js";
+
+function SectionHeading({ kicker, title, copy, light = false }) {
+  return <div className={`section-heading ${light ? "heading-light" : ""}`}><div><span className="eyebrow">{kicker}</span><h2>{title}</h2></div>{copy && <p>{copy}</p>}</div>;
+}
+
+function ButtonLink({ to, children, secondary = false, ...props }) {
+  return <Link to={to} className={`button ${secondary ? "button-outline" : "button-lime"}`} {...props}>{children}<ArrowUpRight size={16} /></Link>;
+}
+
+function ProjectCard({ project }) {
+  return <Link className={`project-card ${project.tone}`} to={`/work/${project.id}`}>
+    <div className="project-art">{/^https?:\/\//i.test(project.cover_image || "") && <img className="project-cover" src={project.cover_image} alt={`${project.title} project cover`} loading="lazy" />}<div className="art-glow" /><div className="art-window"><div className="art-window-top"><i /><i /><i /></div><div className="art-window-content"><span>{project.category} / 01</span><strong>{project.title.split(" ").slice(0, 3).join(" ")}</strong><div className="art-chart"><i /><i /><i /><i /><i /><i /><i /></div></div></div><span className="project-arrow"><ArrowUpRight size={18} /></span></div>
+    <div className="project-card-caption"><div><span className="eyebrow">{project.industry} · {project.category}</span><h3>{project.title}</h3><p>{project.client}</p></div><ArrowUpRight size={20} /></div>
+  </Link>;
+}
+
+function TestimonialSection() {
+  const [review, setReview] = useState(null);
+  useEffect(() => {
+    if (!isSupabaseConfigured) return undefined;
+    let active = true;
+    supabase.from("reviews").select("review_text, rating").eq("published", true).order("created_at", { ascending: false }).limit(1).maybeSingle().then(({ data, error }) => {
+      if (error) console.error("Could not load published client review:", error.message);
+      if (active && data) setReview(data);
+    });
+    return () => { active = false; };
+  }, []);
+  return <section className="testimonial-section page-shell"><div className="quote-card"><span className="quote-symbol">“</span><div><span className="eyebrow">{review ? `Client perspective · ${review.rating}/5` : "A note on trust"}</span><blockquote>{review ? review.review_text : "Good marketing should make the next decision clearer—not just make a report look busier."}</blockquote><p>{review ? "Client review" : "MD Jakaria Islam"} <span>· {review ? "Freelancer Jakaria" : "Founder, Freelancer Jakaria"}</span></p></div><div className="quote-seal">INDEPENDENT<br />BY DESIGN</div></div></section>;
+}
+
+export function Home() {
+  return <>
+    <section className="hero page-shell">
+      <div className="hero-copy"><span className="eyebrow"><i className="status-dot" /> Independent digital growth partner</span><h1>Turning digital strategy into <em>measurable growth.</em></h1><p>I help ambitious businesses find their next stage of growth through thoughtful strategy, sharper marketing, and digital experiences that work.</p><div className="hero-actions"><ButtonLink to="/contact">Start a conversation</ButtonLink><ButtonLink to="/services" secondary>Explore services</ButtonLink></div><div className="hero-note"><span className="note-line" /> Strategy first. Growth that lasts.</div></div>
+      <div className="hero-visual" aria-label="Illustration of a connected digital marketing dashboard">
+        <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><div className="hero-spark spark-a">✳</div><div className="hero-spark spark-b">+</div>
+        <div className="growth-panel"><div className="growth-panel-head"><span>GROWTH, BY DESIGN</span><span className="panel-live"><i /> STRATEGY IN MOTION</span></div><div className="growth-metric"><span>Find your next<br />growth channel.</span><div className="metric-ring"><span>↗</span></div></div><div className="growth-graph"><svg viewBox="0 0 430 120" role="img" aria-label="Illustrative rising growth curve"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#c6ff6a" stopOpacity=".3" /><stop offset="1" stopColor="#c6ff6a" stopOpacity="0" /></linearGradient></defs><path d="M0 104 C35 98 44 82 75 88 S120 74 148 79 S191 53 220 65 S263 34 293 48 S337 20 365 30 S400 5 430 12 V120 H0Z" fill="url(#chartFill)" /><path d="M0 104 C35 98 44 82 75 88 S120 74 148 79 S191 53 220 65 S263 34 293 48 S337 20 365 30 S400 5 430 12" fill="none" stroke="#c6ff6a" strokeWidth="2.5" /></svg><div className="chart-labels"><span>CLARITY</span><span>CONSISTENCY</span><span>COMPOUNDING</span></div></div></div>
+        <div className="floating-chip chip-one"><span className="chip-icon"><Target size={15} /></span><span>Strategy<br /><b>with purpose</b></span></div><div className="floating-chip chip-two"><span className="chip-icon"><TrendingUp size={15} /></span><span>Decisions<br /><b>with context</b></span></div>
+        <div className="hero-founder"><div className="founder-monogram">MJ</div><div><strong>MD Jakaria Islam</strong><span>Founder · Freelancer Jakaria</span></div><span className="founder-spark">✳</span></div>
+      </div>
+      <div className="hero-foot"><span>SCROLL TO EXPLORE <ArrowDown size={14} /></span><span>SEO · PAID MEDIA · DIGITAL STRATEGY</span></div>
+    </section>
+    <section className="intro-band"><div className="page-shell intro-inner"><span className="eyebrow">A SMALLER, SHARPER PARTNER</span><p>Big-agency thinking.<br /><em>Direct collaboration.</em></p><span className="intro-side">One founder-led partnership, built around the outcome your business actually needs.</span></div></section>
+    <section className="section page-shell"><SectionHeading kicker="What I do" title={<>The right moves.<br /><em>In the right order.</em></>} copy="From the first honest audit to the next growth milestone, every engagement starts with your goals—not a prebuilt package." /><div className="service-grid-home">{services.slice(0, 6).map((service) => <Link className="service-tile" to="/services" key={service.number}><span className="tile-icon">{service.icon}</span><span className="eyebrow">{service.number} / {service.short}</span><h3>{service.name}</h3><ArrowUpRight className="tile-arrow" size={18} /></Link>)}</div><div className="section-bottom"><span className="eyebrow">A focused set of capabilities, made to work together.</span><ButtonLink to="/services" secondary>All services</ButtonLink></div></section>
+    <section className="work-section"><div className="page-shell section"><SectionHeading kicker="Selected thinking" title={<>Good work is built<br /><em>on good questions.</em></>} copy="A transparent look at the kind of strategic work I do. These concept studies are illustrative—not client engagements or performance claims." /><div className="project-grid">{projects.map((project) => <ProjectCard key={project.id} project={project} />)}</div><div className="section-bottom"><span className="eyebrow">Concept work · No invented client results</span><ButtonLink to="/work" secondary>Explore case studies</ButtonLink></div></div></section>
+    <section className="belief-section"><div className="page-shell belief-layout"><div><span className="eyebrow">Why Freelancer Jakaria</span><h2>Clear thinking.<br /><em>Honest partnership.</em></h2><p>No layers, no mystery metrics, no plan you can&apos;t explain. Work directly with your strategist from the first conversation through the next meaningful milestone.</p><ButtonLink to="/about" secondary>Meet Jakaria</ButtonLink></div><div className="belief-list"><div><span>01</span><div><h3>Built around your business</h3><p>Recommendations grounded in your audience, capacity, and commercial goals.</p></div><Compass /></div><div><span>02</span><div><h3>Focused on what matters</h3><p>A practical roadmap that makes priorities and trade-offs easy to see.</p></div><Layers3 /></div><div><span>03</span><div><h3>Measured with integrity</h3><p>Clear reporting that separates meaningful signals from vanity metrics.</p></div><TrendingUp /></div></div></div></section>
+    <TestimonialSection />
+    <section className="cta-section page-shell"><div className="cta-card"><div className="cta-orb" /><span className="eyebrow">Have a good challenge?</span><h2>Let&apos;s make your<br /><em>next move count.</em></h2><p>Tell me where you want to go. We&apos;ll work out the smartest way to get there.</p><ButtonLink to="/contact">Talk about your project</ButtonLink><span className="cta-foot">NO PRESSURE. JUST A GOOD CONVERSATION.</span></div></section>
+  </>;
+}
+
+export function About() {
+  return <div className="page-shell inner-page">
+    <div className="page-intro"><span className="eyebrow">A little about the person behind the plan</span><h1>Good growth starts<br />with <em>good people.</em></h1><p>I&apos;m MD Jakaria Islam—a founder, strategist, and hands-on digital marketing partner for businesses ready to grow with intention.</p></div>
+    <div className="about-profile"><div className="profile-art"><div className="profile-halo" /><div className="profile-initials">MJ<span>✳</span></div><div className="profile-stamp">FOUNDER<br />FREELANCER<br />JAKARIA</div><span className="profile-caption">A founder-led practice · Bangladesh / Worldwide</span></div><div className="about-copy"><span className="eyebrow">The short version</span><h2>Strategy with sleeves rolled up.</h2><p>Freelancer Jakaria is an independent digital marketing practice built on a simple belief: the most effective growth work is clear, collaborative, and connected to the business behind it.</p><p>I partner with business owners to understand what is holding growth back, choose the right levers, and build a plan that can be acted on—not just presented.</p><p>As the founder, you work directly with me. That means fewer handoffs, more context, and a relationship where honest questions are always welcome.</p><ButtonLink to="/contact">Get to know each other</ButtonLink></div></div>
+    <div className="mission-grid"><article><span className="eyebrow">Mission</span><h3>Make strategic growth feel practical.</h3><p>Give ambitious teams the clarity, tools, and thoughtful partnership to make progress they can understand and sustain.</p></article><article><span className="eyebrow">Vision</span><h3>A digital landscape with more trust in it.</h3><p>Build a business where good strategy, transparent work, and meaningful outcomes are the baseline—not the exception.</p></article><article><span className="eyebrow">Values</span><h3>Clarity. Curiosity. Care.</h3><p>Stay curious about what could work. Communicate what is happening. Treat your business as if the outcome matters—because it does.</p></article></div>
+    <section className="method-section"><SectionHeading kicker="How I work" title={<>Less guesswork.<br /><em>More good decisions.</em></>} copy="A collaborative process that gives us enough structure to make progress, and enough flexibility to follow the evidence." /><div className="method-steps">{[["01", "Listen", "Start with your goals, customers, constraints, and the story the data is already telling."], ["02", "Focus", "Find the highest-value opportunities and agree what success means before work begins."], ["03", "Build", "Turn priorities into a clear strategy, strong creative, and work that ships."], ["04", "Learn", "Review the signal, share what changed, and make the next move with confidence."]].map(([n, title, copy]) => <div key={n}><span>{n}</span><h3>{title}</h3><p>{copy}</p></div>)}</div></section>
+    <div className="about-contact"><div><span className="eyebrow">Work with Jakaria</span><h2>Direct access.<br /><em>Thoughtful work.</em></h2></div><div><p>Every engagement is founder-led, scoped around the real challenge, and grounded in your goals. Bring a question; leave with a clearer next step.</p><ButtonLink to="/contact">Start a conversation</ButtonLink></div></div>
+  </div>;
+}
+
+export function ServicesPage() {
+  return <div className="page-shell inner-page"><div className="page-intro"><span className="eyebrow">Capabilities, not cookie cutters</span><h1>Growth has more<br />than <em>one lever.</em></h1><p>Choose the support that fits your moment—or let&apos;s find the right mix together. Every service starts with your business, never a one-size-fits-all playbook.</p><ButtonLink to="/estimate">Find your starting point</ButtonLink></div>
+    <div className="service-list">{services.map((service) => <article className="service-detail" key={service.number} id={service.short.toLowerCase().replaceAll(" ", "-")}><div className="service-detail-head"><span className="service-detail-icon">{service.icon}</span><span className="eyebrow">{service.number} / {service.short}</span></div><div className="service-detail-main"><div><h2>{service.name}</h2><p>{service.description}</p><div className="deliverables"><span className="eyebrow">Typical deliverables</span>{service.deliverables.map((item) => <span key={item}><Check size={14} />{item}</span>)}</div></div><div className="process-card"><span className="eyebrow">A thoughtful process</span><div><b>01</b><span>Understand the context</span></div><div><b>02</b><span>Agree on a clear plan</span></div><div><b>03</b><span>Deliver, learn, refine</span></div><ButtonLink to="/contact" secondary>Request this service</ButtonLink></div></div></article>)}</div>
+    <div className="soft-cta"><div><span className="eyebrow">Not sure what you need?</span><h2>That&apos;s a good place to start.</h2><p>Share what&apos;s on your mind and we&apos;ll work through it together.</p></div><ButtonLink to="/contact">Let&apos;s talk</ButtonLink></div>
+  </div>;
+}
+
+export function Portfolio() {
+  const [filter, setFilter] = useState("All");
+  const [work, setWork] = useState(projects);
+  const [error, setError] = useState("");
+  const [hasLiveWork, setHasLiveWork] = useState(false);
+  useEffect(() => {
+    if (!isSupabaseConfigured) return undefined;
+    let active = true;
+    supabase.from("portfolio").select("id, title, client_name, industry, category, summary, challenge, strategy, execution, results, cover_image, gallery").eq("published", true).order("created_at", { ascending: false }).then(({ data, error: queryError }) => {
+      if (!active) return;
+      if (queryError) { setError("Live portfolio content could not be loaded. Showing concept studies instead."); return; }
+      if (data?.length) {
+        setWork(data.map((item) => ({ ...item, client: item.client_name || "Approved client work", tone: item.category === "SEO" ? "violet" : item.category === "Social" ? "orange" : "mint" })));
+        setHasLiveWork(true);
+      }
+    });
+    return () => { active = false; };
+  }, []);
+  const allCategories = ["All", ...new Set(work.map((project) => project.category))];
+  const filtered = filter === "All" ? work : work.filter((project) => project.category === filter);
+  return <div className="page-shell inner-page"><div className="page-intro"><span className="eyebrow">Portfolio / Case studies</span><h1>Real thinking.<br /><em>Clearly presented.</em></h1><p>{hasLiveWork ? "A selection of approved projects and the thinking behind the work." : "These are clearly labeled concept studies—no client names, testimonials, or performance numbers have been invented. Replace them with approved work when available."}</p></div>
+    <div className="portfolio-toolbar"><span className="eyebrow">Explore by discipline</span><div className="filter-pills" role="group" aria-label="Filter projects">{allCategories.map((category) => <button key={category} className={filter === category ? "filter-pill active" : "filter-pill"} onClick={() => setFilter(category)}>{category}</button>)}</div></div>
+    {error && <p className="form-error" role="status">{error}</p>}
+    <div className="project-grid portfolio-grid">{filtered.map((project) => <ProjectCard key={project.id} project={project} />)}</div>
+    {!hasLiveWork && <div className="portfolio-note"><Sparkles size={18} /><p><b>About these examples</b><br />Concept projects illustrate my approach and format only. They are not commissioned client work and include no performance claims. Interested in sharing a real project? <Link to="/contact">Let&apos;s talk.</Link></p></div>}
+  </div>;
+}
+
+export function ProjectDetails() {
+  const { id } = useParams();
+  const sample = projects.find((item) => item.id === id);
+  const [liveProject, setLiveProject] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(!sample && isSupabaseConfigured);
+  useEffect(() => {
+    if (sample || !isSupabaseConfigured) { setLoading(false); return undefined; }
+    let active = true;
+    supabase.from("portfolio").select("id, title, client_name, industry, category, summary, challenge, strategy, execution, results, cover_image, gallery").eq("id", id).eq("published", true).maybeSingle().then(({ data, error }) => {
+      if (active) {
+        if (error) setLoadError(error.message);
+        setLiveProject(data ? { ...data, client: data.client_name || "Approved client work", tone: data.category === "SEO" ? "violet" : data.category === "Social" ? "orange" : "mint" } : null);
+        setLoading(false);
+      }
+    });
+    return () => { active = false; };
+  }, [id, sample]);
+  const project = sample || liveProject;
+  if (loading) return <div className="page-shell page-loading">Loading case study…</div>;
+  if (!project) return <div className="page-shell inner-page not-found"><span className="eyebrow">Case study</span><h1>{loadError ? "Case study could not be loaded." : "This project isn’t available."}</h1>{loadError && <p role="alert">{loadError}</p>}<Link to="/work" className="button button-outline"><ArrowLeft size={16} /> Back to work</Link></div>;
+  const gallery = (project.gallery ?? []).filter((url) => /^https?:\/\//i.test(url));
+  return <div className="page-shell inner-page case-page"><Link to="/work" className="back-link"><ArrowLeft size={15} /> All case studies</Link><div className="page-intro"><span className="eyebrow">{project.industry} / {project.category} / {sample ? "Concept study" : "Case study"}</span><h1>{project.title}</h1><p>{project.summary}</p></div><div className={`case-art ${project.tone}`}>{/^https?:\/\//i.test(project.cover_image || "") ? <img className="case-cover" src={project.cover_image} alt={`${project.title} cover`} /> : <div className="case-art-inner"><span>FJ / STRATEGY NOTE</span><strong>{project.category}<br /><em>with intent.</em></strong><div className="case-art-lines"><i /><i /><i /></div><span>{sample ? "ILLUSTRATIVE CONCEPT · NOT CLIENT WORK" : "SELECTED CASE STUDY"}</span></div>}</div>{gallery.length > 0 && <div className="case-gallery" aria-label="Project gallery">{gallery.map((url, index) => <img src={url} alt={`${project.title} gallery image ${index + 1}`} loading="lazy" key={`${url}-${index}`} />)}</div>}<div className="case-copy-grid"><div><span className="eyebrow">The brief</span><h2>Start with the real question.</h2><p>{project.challenge}</p></div><div><span className="eyebrow">The thinking</span><h2>Make the plan make sense.</h2><p>{project.strategy}</p></div><div><span className="eyebrow">The work</span><h2>Build a system, not a stunt.</h2><p>{project.execution}</p></div><div><span className="eyebrow">The outcome</span><h2>Honesty is part of the work.</h2><p>{project.results}</p></div></div>{sample && <div className="portfolio-note"><Sparkles size={18} /><p>This concept is illustrative. No client names, testimonials, or campaign results are implied.</p></div>}<div className="case-cta"><h2>Have a challenge like this?</h2><ButtonLink to="/contact">Tell me about it</ButtonLink></div></div>;
+}
+
+const serviceRates = { "SEO": [450, 1800], "Social media": [350, 1400], "Search ads": [400, 1600], "Google Ads": [400, 1600], "Meta Ads": [400, 1600], "Content strategy": [300, 1200], "Website design": [800, 3600], "Digital strategy": [350, 1500], "Growth consulting": [250, 1000] };
+export function Estimate() {
+  const [service, setService] = useState("SEO");
+  const [projectType, setProjectType] = useState("Monthly partnership");
+  const [complexity, setComplexity] = useState("Focused");
+  const [budget, setBudget] = useState("");
+  const [showResult, setShowResult] = useState(false);
+  const base = serviceRates[service] ?? serviceRates.SEO;
+  const multiplier = projectType === "One-time project" ? 1 : projectType === "Ongoing support" ? 1.65 : 1.25;
+  const range = useMemo(() => {
+    const complexityMultiplier = complexity === "Multi-channel" ? 1.55 : complexity === "Full scope" ? 2 : 1;
+    return base.map((value) => Math.round(value * multiplier * complexityMultiplier / 10) * 10);
+  }, [base, multiplier, complexity]);
+  return <div className="page-shell inner-page estimate-page"><div className="page-intro"><span className="eyebrow">Project estimator / A helpful first pass</span><h1>Let&apos;s put a shape<br />around <em>the idea.</em></h1><p>Choose a few starting points for an indicative range. This is a preliminary guide—not a quote or commitment. Scope and final pricing come after a conversation.</p></div>
+    <div className="estimator"><div className="estimator-form"><span className="eyebrow">01 — Your project</span><label>What kind of support are you looking for?<select value={service} onChange={(e) => { setService(e.target.value); setShowResult(false); }}>{Object.keys(serviceRates).map((name) => <option key={name}>{name}</option>)}</select><ChevronDown size={15} /></label><label>What does the engagement look like?<select value={projectType} onChange={(e) => { setProjectType(e.target.value); setShowResult(false); }}><option>Monthly partnership</option><option>One-time project</option><option>Ongoing support</option></select><ChevronDown size={15} /></label><div className="estimate-complexity"><span>Project scope</span><div>{["Focused", "Multi-channel", "Full scope"].map((item) => <button type="button" className={complexity === item ? "scope-pill chosen" : "scope-pill"} key={item} onClick={() => { setComplexity(item); setShowResult(false); }}>{item}</button>)}</div></div><label>What budget range are you considering? <span className="optional">(optional)</span><select value={budget} onChange={(e) => setBudget(e.target.value)}><option value="">Not sure yet</option><option>$500 – $1,500</option><option>$1,500 – $3,000</option><option>$3,000+</option></select><ChevronDown size={15} /></label><button className="button button-lime estimator-submit" onClick={() => setShowResult(true)}>See indicative range <ArrowRight size={16} /></button></div><aside className={`estimate-result ${showResult ? "result-ready" : ""}`}><div className="result-decoration">✳</div><span className="eyebrow">02 — Your starting point</span>{showResult ? <><div className="estimate-value">${range[0].toLocaleString()}<span>–</span>${range[1].toLocaleString()}<small>USD · indicative only</small></div><p>For {service.toLowerCase()} / {projectType.toLowerCase()} / {complexity.toLowerCase()} scope.</p>{budget && <p className="budget-match">Your selected budget: {budget}</p>}<Link className="estimate-link" to="/contact">Talk through the details <ArrowUpRight size={15} /></Link></> : <><div className="result-empty"><CirclePlay size={24} /><p>Your range will appear here once you&apos;ve picked a few details.</p></div><span className="result-disclaimer">PRELIMINARY · NOT A QUOTE</span></>}</aside></div>
+    <div className="estimate-note"><span className="eyebrow">A note about pricing</span><p>Ranges are broad planning guides in USD, not fixed package prices. The final scope depends on your goals, current setup, timeline, and what we learn together. We&apos;ll always discuss the details before any work begins.</p></div>
+    <div className="estimate-next"><span className="eyebrow">Ready to explore the real scope?</span><ButtonLink to="/contact">Start a project conversation</ButtonLink></div>
+  </div>;
+}
+
+export function Contact() {
+  const [values, setValues] = useState({ name: "", email: "", message: "" });
+  const [state, setState] = useState({ sending: false, error: "", sent: false });
+  const submit = async (event) => {
+    event.preventDefault();
+    setState({ sending: true, error: "", sent: false });
+    try {
+      const response = await fetch("/.netlify/functions/contact-message", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Your message could not be sent.");
+      setState({ sending: false, error: "", sent: true });
+      setValues({ name: "", email: "", message: "" });
+    } catch (error) {
+      setState({ sending: false, error: error.message, sent: false });
+    }
+  };
+  return <div className="page-shell inner-page contact-page"><div className="contact-layout"><div className="contact-copy"><span className="eyebrow"><i className="status-dot" /> Open for thoughtful partnerships</span><h1>Start with<br /><em>a conversation.</em></h1><p>Have a project in mind, a challenge you can&apos;t quite untangle, or a question about how we might work together? I&apos;d like to hear about it.</p><div className="contact-detail"><span>01 / EMAIL</span><a href="mailto:mdjakariaislam23062006@gmail.com">mdjakariaislam23062006@gmail.com <ArrowUpRight size={14} /></a></div><div className="contact-detail"><span>02 / PROJECT REQUEST</span><Link to="/login">Sign in to create a work order <ArrowUpRight size={14} /></Link></div><div className="contact-detail"><span>03 / SOCIAL</span><span>Social profile links can be added here when provided.</span></div><div className="contact-footnote">Usually responds within 1–2 business days.</div></div><form className="contact-form" onSubmit={submit}><span className="eyebrow">Send a note</span><label>Your name<input required minLength="2" maxLength="100" autoComplete="name" value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} placeholder="What should I call you?" /></label><label>Email address<input required type="email" maxLength="254" autoComplete="email" value={values.email} onChange={(e) => setValues({ ...values, email: e.target.value })} placeholder="you@yourbusiness.com" /></label><label>What&apos;s on your mind?<textarea required minLength="10" maxLength="3000" rows="5" value={values.message} onChange={(e) => setValues({ ...values, message: e.target.value })} placeholder="A little context goes a long way..." /></label>{state.error && <p className="form-error" role="alert">{state.error}</p>}{state.sent && <p className="form-success" role="status">Thanks for reaching out. Your note is on its way.</p>}<button className="button button-lime" disabled={state.sending}>{state.sending ? "Sending…" : "Send your note"} <Send size={15} /></button><small>Your details are only used to respond to this inquiry.</small></form></div></div>;
+}
